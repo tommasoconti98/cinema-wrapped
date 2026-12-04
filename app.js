@@ -183,7 +183,7 @@ if (isAdmin) {
             await auth.signInWithEmailAndPassword(ADMIN_EMAIL, pass);
             errEl.innerText = "";
         } catch (e) {
-            errEl.innerText = "Password errata. Riprova.";
+            errEl.innerText = "Errore: " + e.message;
         }
     };
 
