@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cinema Match — Scopri la tua tribù in sala</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;900&display=swap" rel="stylesheet">
+    <!-- Libreria per generare QR Code nel pannello Admin -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+
+    <div class="app-container">
+        <!-- Intestazione Sessione -->
+        <header class="session-badge" id="session-badge">
+            <span class="dot"></span> <span id="session-label">SALA DEMO</span>
+        </header>
+
+        <!-- SCHERMATA 1: BENVENUTO & NICKNAME -->
+        <section id="screen-welcome" class="screen active">
+            <div class="logo-area">
+                <div class="pill-tag">PRE-SHOW EXPERIENCE</div>
+                <h1>CINEMA<br><span>WRAPPED</span></h1>
+                <p>Rispondi a 6 domande lampo, scopri che tipo di spettatore sei e trova la tua zona in sala.</p>
+            </div>
+
+            <div class="input-card">
+                <label for="username-input">Scegli il tuo Nickname per questa proiezione</label>
+                <input type="text" id="username-input" placeholder="Es. Tarantino99" maxlength="16" autocomplete="off">
+                <p id="error-msg" class="error-text"></p>
+                <button id="start-btn" class="btn-primary">ENTRA IN SALA ➔</button>
+            </div>
+        </section>
+
+        <!-- SCHERMATA 2: QUIZ -->
+        <section id="screen-quiz" class="screen">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progress-fill"></div>
+            </div>
+            <div class="question-counter" id="question-counter">DOMANDA 1 DI 6</div>
+            
+            <div class="question-box">
+                <h2 id="question-text">Caricamento domanda...</h2>
+                <div id="options-container" class="options-grid"></div>
+            </div>
+        </section>
+
+        <!-- SCHERMATA 3: RISULTATO STILE WRAPPED -->
+        <section id="screen-result" class="screen">
+            <div id="wrapped-card" class="wrapped-card">
+                <div class="card-top">
+                    <span class="user-tag" id="res-username">@utente</span>
+                    <span class="session-tag" id="res-session">SALA 1</span>
+                </div>
+
+                <div class="category-reveal">
+                    <p class="subtitle">LA TUA TRIBÙ CINEMATOGRAFICA È</p>
+                    <h2 id="res-category-name">NOME CATEGORIA</h2>
+                    <p id="res-category-desc" class="desc">Descrizione della categoria.</p>
+                </div>
+
+                <div class="seat-box">
+                    <span class="seat-label">LA TUA ZONA ASSEGNATA</span>
+                    <div class="seat-coords" id="res-zone-text">FILE D – G • POSTI 5 – 20</div>
+                </div>
+
+                <!-- Mappa grafica della sala -->
+                <div class="cinema-map-wrapper">
+                    <div class="screen-curve">SCHERMO</div>
+                    <div id="cinema-map" class="cinema-map"></div>
+                </div>
+
+                <div class="live-stats" id="live-stats">
+                    In questa sala ci sono già <strong id="tribe-count">1</strong> spettatori nella tua tribù!
+                </div>
+            </div>
+
+            <p class="share-hint">📸 Fai uno screenshot e condividilo nelle storie prima che inizino i trailer!</p>
+        </section>
+
+        <!-- SCHERMATA ADMIN (?admin=true) -->
+        <section id="screen-admin" class="screen">
+            <h2>Pannello Regia Cinema</h2>
+            <p class="admin-sub">Genera il QR Code per una sala/orario o azzera una sessione.</p>
+
+            <div class="admin-card">
+                <label>Numero Sala</label>
+                <input type="text" id="admin-sala" value="1" placeholder="Es. 1, 2, IMAX">
+                
+                <label>Orario Spettacolo</label>
+                <input type="time" id="admin-orario" value="20:30">
+
+                <label>Data</label>
+                <input type="date" id="admin-data">
+
+                <button id="generate-qr-btn" class="btn-primary">GENERA QR CODE SESSIONE</button>
+            </div>
+
+            <div id="qr-output-box" class="qr-box hidden">
+                <div id="qrcode"></div>
+                <p id="generated-url" class="url-preview"></p>
+                <button id="reset-session-btn" class="btn-danger">SVUOTA NICKNAME DI QUESTA SESSIONE</button>
+            </div>
+
+            <div class="admin-card">
+                <h3>Distribuzione Live Sessione Attuale</h3>
+                <div id="admin-stats-list">Nessun dato attivo.</div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Firebase SDK (Compat per uso diretto senza build tools su GitHub Pages) -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
