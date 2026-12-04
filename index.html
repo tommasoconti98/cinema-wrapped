@@ -79,14 +79,31 @@
             <p class="share-hint">📸 Fai uno screenshot e condividilo nelle storie prima che inizino i trailer!</p>
         </section>
 
+        <!-- SCHERMATA LOGIN ADMIN (SOLO PASSWORD) -->
+        <section id="screen-admin-login" class="screen">
+            <h2>Accesso Regia Cinema</h2>
+            <p class="admin-sub">Inserisci la password dello staff per gestire sale e QR Code.</p>
+
+            <div class="admin-card">
+                <label for="admin-password">Password Regia</label>
+                <input type="password" id="admin-password" placeholder="••••••••">
+
+                <p id="admin-login-error" class="error-text"></p>
+                <button id="admin-login-btn" class="btn-primary">ACCEDI ALLA REGIA</button>
+            </div>
+        </section>
+
         <!-- SCHERMATA ADMIN (?admin=true) -->
         <section id="screen-admin" class="screen">
-            <h2>Pannello Regia Cinema</h2>
+            <div class="admin-header-bar">
+                <h2>Pannello Regia Cinema</h2>
+                <button id="admin-logout-btn" class="btn-small">Esci</button>
+            </div>
             <p class="admin-sub">Genera il QR Code per una sala/orario o azzera una sessione.</p>
 
             <div class="admin-card">
-                <label>Numero Sala</label>
-                <input type="text" id="admin-sala" value="1" placeholder="Es. 1, 2, IMAX">
+                <label>Seleziona Sala</label>
+                <select id="admin-sala"></select>
                 
                 <label>Orario Spettacolo</label>
                 <input type="time" id="admin-orario" value="20:30">
@@ -110,9 +127,14 @@
         </section>
     </div>
 
-    <!-- Firebase SDK -->
+    <!-- Firebase SDK (App, Database, Auth) -->
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    
+    <!-- Configurazione delle 11 Sale -->
+    <script src="halls.js"></script>
+    <!-- Logica Principale -->
     <script src="app.js"></script>
 </body>
 </html>
