@@ -49,9 +49,11 @@ const sessionId = hasValidParams
     ? `${dataParam}_SALA_${salaParam}_${orarioParam}`.replace(/[^a-zA-Z0-9_-]/g, "_")
     : "INVALID";
 
-const sessionDisplayLabel = hasValidParams
-    ? `SALA ${salaParam} • ORE ${orarioParam.replace(/(\d{2})(\d{2})/, "$1:$2")}`
-    : (previewParam && HALLS[previewParam] ? `ANTEPRIMA ${currentHall.name.toUpperCase()}` : "SESSIONE NON ATTIVA");
+const sessionDisplayLabel = isAdmin
+    ? "REGISTA"
+    : (hasValidParams
+        ? `SALA ${salaParam} • ORE ${orarioParam.replace(/(\d{2})(\d{2})/, "$1:$2")}`
+        : (previewParam && HALLS[previewParam] ? `ANTEPRIMA ${currentHall.name.toUpperCase()}` : "SESSIONE NON ATTIVA"));
 
 document.getElementById("session-label").innerText = sessionDisplayLabel;
 
@@ -361,6 +363,14 @@ async function registerCategoryResult(catKey) {
 // =========================================================================
 // 7. RENDERING RISULTATO E MAPPA ESATTA DELLA SALA
 // =========================================================================
+function formatZoneText(rawText) {
+    const parts = rawText.split("•").map(p => p.trim());
+    if (parts.length >= 2) {
+        return `<span class="seat-rows-main">${parts[0]}</span><span class="seat-sector-sub">${parts.slice(1).join(" • ")}</span>`;
+    }
+    return `<span class="seat-rows-main">${rawText}</span>`;
+}
+
 function renderResultScreen(category, zoneConfig, tribeCount) {
     switchScreen("screen-result");
 
@@ -371,7 +381,7 @@ function renderResultScreen(category, zoneConfig, tribeCount) {
     document.getElementById("res-session").innerText = sessionDisplayLabel;
     document.getElementById("res-category-name").innerText = category.name;
     document.getElementById("res-category-desc").innerText = category.desc;
-    document.getElementById("res-zone-text").innerText = zoneConfig.text;
+    document.getElementById("res-zone-text").innerHTML = formatZoneText(zoneConfig.text);
     document.getElementById("tribe-count").innerText = tribeCount;
 
     drawDynamicHallMap(currentHall.layout, zoneConfig.match);
@@ -388,12 +398,10 @@ function renderAllCategoriesPreview() {
     document.getElementById("res-session").innerText = sessionDisplayLabel;
     document.getElementById("res-category-name").innerText = `${currentHall.name} • Tutte le Zone`;
     document.getElementById("res-category-desc").innerText = "Mappa completa delle 6 tribù cinematografiche sovrapposte.";
-    document.getElementById("res-zone-text").innerText = "TUTTI I SETTORI ATTIVI";
+    document.getElementById("res-zone-text").innerHTML = formatZoneText("TUTTI I SETTORI ATTIVI");
 
-    // Disegna la mappa colorando ogni posto in base alla categoria a cui appartiene
     drawDynamicHallMap(currentHall.layout, null, true);
 
-    // Mostra la legenda delle 6 categorie nel box in basso
     const statsBox = document.getElementById("live-stats");
     statsBox.style.textAlign = "left";
     statsBox.innerHTML = Object.values(CATEGORIES).map(cat => {
@@ -419,9 +427,6 @@ function drawDynamicHallMap(layout, matchFn, showAllColors = false) {
         label.innerText = rowObj.row;
         rowDiv.appendChild(label);
 
-        // Regola semplice:
-        // '_' = corridoio (NON viene contato)
-        // '.' = posto non disponibile/disabili (VIENE contato nel conteggio da destra a sinistra partendo da 1)
         const seatNumbers = new Array(rowObj.map.length).fill(0);
         let currentSeatNum = 1;
         for (let i = rowObj.map.length - 1; i >= 0; i--) {
@@ -455,7 +460,6 @@ function drawDynamicHallMap(layout, matchFn, showAllColors = false) {
                         const mainCat = matchedCats[0];
                         seatDiv.style.background = mainCat.color;
                         seatDiv.style.boxShadow = `0 0 5px ${mainCat.color}`;
-                        // Se un posto ricade in 2 categorie diverse, aggiunge un bordo bianco per evidenziare la sovrapposizione
                         if (matchedCats.length > 1) {
                             seatDiv.style.outline = "1.5px solid #ffffff";
                         }
@@ -496,7 +500,6 @@ function initAdminPanel() {
 
         activeAdminSessionId = `${data}_SALA_${sala}_${orario}`.replace(/[^a-zA-Z0-9_-]/g, "_");
 
-        // Registra la sessione tra quelle autorizzate su Firebase
         await db.ref(`active_sessions/${activeAdminSessionId}`).set({
             sala: sala,
             orario: orario,

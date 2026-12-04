@@ -100,13 +100,15 @@ h1 span {
 
 .input-card, .admin-card {
     background: var(--card-bg);
-    padding: 22px;
+    padding: 20px;
     border-radius: 18px;
     border: 1px solid rgba(255,255,255,0.08);
     display: flex;
     flex-direction: column;
     gap: 12px;
     margin-bottom: 14px;
+    width: 100%;
+    overflow: hidden;
 }
 
 label {
@@ -116,15 +118,37 @@ label {
 }
 
 input, select {
-    background: #0b0f19;
+    -webkit-appearance: none;
+    appearance: none;
+    background-color: #0b0f19;
     border: 2px solid #28334e;
-    color: white;
-    padding: 14px;
+    color: #ffffff;
+    padding: 13px 14px;
     border-radius: 12px;
-    font-size: 1rem;
+    font-size: 0.95rem;
     font-weight: 700;
     outline: none;
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    height: 50px;
+    line-height: 1.2;
+    text-align: left;
+    display: block;
+    color-scheme: dark;
+}
+
+select {
+    background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    background-size: 16px;
+    padding-right: 40px;
+}
+
+input[type="time"]::-webkit-date-and-time-value,
+input[type="date"]::-webkit-date-and-time-value {
+    text-align: left;
 }
 
 input:focus, select:focus {
@@ -144,11 +168,12 @@ input:focus, select:focus {
     border: none;
     padding: 16px;
     border-radius: 12px;
-    font-size: 1rem;
+    font-size: 0.95rem;
     font-weight: 900;
     cursor: pointer;
     letter-spacing: 0.5px;
     transition: transform 0.15s;
+    width: 100%;
 }
 
 .btn-primary:active {
@@ -282,7 +307,7 @@ input:focus, select:focus {
 }
 
 .category-reveal h2 {
-    font-size: 1.9rem;
+    font-size: 1.85rem;
     font-weight: 900;
     color: var(--cat-color, #38bdf8);
     margin: 6px 0 10px 0;
@@ -310,14 +335,29 @@ input:focus, select:focus {
     font-size: 0.65rem;
     font-weight: 700;
     color: var(--text-muted);
-    letter-spacing: 1px;
+    letter-spacing: 1.2px;
+    margin-bottom: 4px;
 }
 
 .seat-coords {
-    font-size: 1.1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.seat-rows-main {
+    font-size: 1.25rem;
     font-weight: 900;
     color: #ffffff;
-    margin-top: 2px;
+    line-height: 1.15;
+    letter-spacing: 0.3px;
+}
+
+.seat-sector-sub {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--cat-color, #38bdf8);
+    letter-spacing: 0.6px;
 }
 
 /* MAPPA SALA FEDELE ALLA PIANTINA */
@@ -354,7 +394,6 @@ input:focus, select:focus {
     gap: 2px;
 }
 
-/* Corridoio orizzontale tra fila E e fila F */
 .map-row.cross-aisle-after {
     margin-bottom: 9px;
 }
