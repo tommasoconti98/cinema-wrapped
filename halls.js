@@ -2,7 +2,6 @@
 // CONFIGURAZIONE ESATTA DELLE 11 SALE DEL CINEMA
 // =========================================================================
 
-// Helper per sale compatte a blocco unico (Sala 1, 2, 3, 4, 9, 10, 11)
 function createSingleBlockZones(frontEndIdx, midStartIdx, midEndIdx, backStartIdx, labels) {
     return {
         immersion: {
@@ -32,7 +31,6 @@ function createSingleBlockZones(frontEndIdx, midStartIdx, midEndIdx, backStartId
     };
 }
 
-// Helper per sale grandi a 3 blocchi (Sala 5, 7, 8)
 function createThreeBlockZones(frontEndIdx, midStartIdx, midEndIdx, detStartIdx, detEndIdx, backStartIdx, labels) {
     return {
         immersion: { text: labels.immersion, match: (r, b) => r <= frontEndIdx && b === 1 },
@@ -44,14 +42,16 @@ function createThreeBlockZones(frontEndIdx, midStartIdx, midEndIdx, detStartIdx,
     };
 }
 
-// SALA 1: A-C = 16 posti (col 1-16) | D-K = rientrati di 1 a sx (col 2-15 = 14 posti), D ha 2 posti vuoti tra i disabili
+// SALA 1:
+// A-C: 16 posti (col 1-16)
+// D-K: rientrati di 1 a sx e 1 a dx (14 posti: col 2-15). Fila D: 9 posti + 2 vuoti + 3 posti
 const SALA_1_DATA = {
     name: "Sala 1",
     layout: [
         { row: "A", map: "SSSSSSSSSSSSSSSS" },
         { row: "B", map: "SSSSSSSSSSSSSSSS" },
         { row: "C", map: "SSSSSSSSSSSSSSSS", gapAfter: true },
-        { row: "D", map: ".SSSSSSSS..SSSS." },
+        { row: "D", map: ".SSSSSSSSS..SSS." },
         { row: "E", map: ".SSSSSSSSSSSSSS." },
         { row: "F", map: ".SSSSSSSSSSSSSS." },
         { row: "G", map: ".SSSSSSSSSSSSSS." },
@@ -72,13 +72,15 @@ const SALA_1_DATA = {
 const HALLS = {
     "1": SALA_1_DATA,
 
-    // SALA 2: A-B = 16 posti (col 1-16) | C-J = rientrati di 1 a sx e 1 a dx (col 2-15 = 14 posti), C ha 2 posti vuoti tra i disabili
+    // SALA 2:
+    // A-B: 16 posti (col 1-16)
+    // C-J: rientrati di 1 a sx e 1 a dx (14 posti: col 2-15). Fila C: 9 posti + 2 vuoti + 3 posti
     "2": {
         name: "Sala 2",
         layout: [
             { row: "A", map: "SSSSSSSSSSSSSSSS" },
             { row: "B", map: "SSSSSSSSSSSSSSSS", gapAfter: true },
-            { row: "C", map: ".SSSSSSSS..SSSS." },
+            { row: "C", map: ".SSSSSSSSS..SSS." },
             { row: "D", map: ".SSSSSSSSSSSSSS." },
             { row: "E", map: ".SSSSSSSSSSSSSS." },
             { row: "F", map: ".SSSSSSSSSSSSSS." },
@@ -103,8 +105,9 @@ const HALLS = {
     "4": { ...SALA_1_DATA, name: "Sala 4" },
 
     // SALA 5:
-    // A-E: Sx 4 | Centro 16 | Dx 4
-    // F-P: Sx vuoto (4) | Centro 18 (sporge di 2 a sx rispetto al centro A-E; F ha 2 vuoti tra disabili) | Dx 4
+    // A-E: Sx 4 | Centro 16 (allineato a destra col blocco F-P) | Dx 4
+    // F-P: Sx vuoto (4) | Centro 18 (sporge di 2 a sx rispetto al centro A-E) | Dx 4
+    // K-L: 12 posti a destra (6 spazi vuoti a sx del blocco centrale)
     "5": {
         name: "Sala 5",
         layout: [
@@ -134,28 +137,31 @@ const HALLS = {
         })
     },
 
-    // SALA 6 XL:
-    // A-E: 2 blocchi anteriori (A: 14+14 con rientro 1 a sx e 1 a dx; B-E: 15+15)
-    // F-Q: 3 blocchi (Sx: 4 | Centro: 18 con F che ha 2 spazi vuoti tra disabili | Dx: 4)
+    // SALA 6 XL (ricontata al pixel dalla foto):
+    // A: 14 posti (rientrati di 1 a sx) _ 15 posti (rientrati di 1 a dx)
+    // B-E: 15 posti _ 16 posti (allineati col bordo esterno della sala)
+    // F-Q: Sx 4 | Centro 18 | Dx 4
+    // Fila F centrale: 3 posti + 3 vuoti + 6 posti + 3 vuoti + 3 posti = 18 colonne
+    // File L-M centrali: 6 vuoti + 12 posti rosa = 18 colonne
     "6": {
         name: "Sala 6 XL",
         layout: [
-            { row: "A", map: "...._.SSSSSSSSSSSSSS_SSSSSSSSSSSSSS." },
-            { row: "B", map: "...._SSSSSSSSSSSSSSS_SSSSSSSSSSSSSSS" },
-            { row: "C", map: "...._SSSSSSSSSSSSSSS_SSSSSSSSSSSSSSS" },
-            { row: "D", map: "...._SSSSSSSSSSSSSSS_SSSSSSSSSSSSSSS" },
-            { row: "E", map: "...._SSSSSSSSSSSSSSS_SSSSSSSSSSSSSSS", gapAfter: true },
-            { row: "F", map: "SSSS_SSS..SSSSSSSSSS..SSS_SSSS" },
-            { row: "G", map: "SSSS_SSSSSSSSSSSSSSSSSSSS_SSSS" },
-            { row: "H", map: "SSSS_SSSSSSSSSSSSSSSSSSSS_SSSS" },
-            { row: "J", map: "SSSS_SSSSSSSSSSSSSSSSSSSS_SSSS" },
-            { row: "K", map: "SSSS_SSSSSSSSSSSSSSSSSSSS_SSSS" },
-            { row: "L", map: "SSSS_......SSSSSSSSSSSSSS_SSSS" },
-            { row: "M", map: "SSSS_......SSSSSSSSSSSSSS_SSSS" },
-            { row: "N", map: "SSSS_SSSSSSSSSSSSSSSSSSSS_SSSS" },
-            { row: "O", map: "SSSS_SSSSSSSSSSSSSSSSSSSS_SSSS" },
-            { row: "P", map: "SSSS_SSSSSSSSSSSSSSSSSSSS_SSSS" },
-            { row: "Q", map: "SSSS_SSSSSSSSSSSSSSSSSSSS_SSSS" }
+            { row: "A", map: ".SSSSSSSSSSSSSS_SSSSSSSSSSSSSSS." },
+            { row: "B", map: "SSSSSSSSSSSSSSS_SSSSSSSSSSSSSSSS" },
+            { row: "C", map: "SSSSSSSSSSSSSSS_SSSSSSSSSSSSSSSS" },
+            { row: "D", map: "SSSSSSSSSSSSSSS_SSSSSSSSSSSSSSSS" },
+            { row: "E", map: "SSSSSSSSSSSSSSS_SSSSSSSSSSSSSSSS", gapAfter: true },
+            { row: "F", map: "SSSS_SSS...SSSSSS...SSS_SSSS" },
+            { row: "G", map: "SSSS_SSSSSSSSSSSSSSSSSS_SSSS" },
+            { row: "H", map: "SSSS_SSSSSSSSSSSSSSSSSS_SSSS" },
+            { row: "J", map: "SSSS_SSSSSSSSSSSSSSSSSS_SSSS" },
+            { row: "K", map: "SSSS_SSSSSSSSSSSSSSSSSS_SSSS" },
+            { row: "L", map: "SSSS_......SSSSSSSSSSSS_SSSS" },
+            { row: "M", map: "SSSS_......SSSSSSSSSSSS_SSSS" },
+            { row: "N", map: "SSSS_SSSSSSSSSSSSSSSSSS_SSSS" },
+            { row: "O", map: "SSSS_SSSSSSSSSSSSSSSSSS_SSSS" },
+            { row: "P", map: "SSSS_SSSSSSSSSSSSSSSSSS_SSSS" },
+            { row: "Q", map: "SSSS_SSSSSSSSSSSSSSSSSS_SSSS" }
         ],
         zones: {
             immersion: { text: "FILE A – E • PLATEA ANTERIORE",      match: (r) => r <= 4 },
@@ -168,8 +174,8 @@ const HALLS = {
     },
 
     // SALA 7:
-    // A-E: Sx 4 | Centro 16 | Dx 4
-    // F-P: Sx 4 | Centro 18 (sporge di 2 a sx rispetto al centro A-E; F ha 2 vuoti tra disabili a dx) | Dx vuoto (4)
+    // A-E: Sx 4 | Centro 16 (allineato a destra col blocco F-P) | Dx 4
+    // F-P: Sx 4 | Centro 18 (sporge di 2 a sx rispetto al centro A-E; F: 13 posti + 2 vuoti + 3 posti) | Dx vuoto (4)
     "7": {
         name: "Sala 7",
         layout: [
@@ -200,8 +206,8 @@ const HALLS = {
     },
 
     // SALA 8:
-    // A-D: Sx 4 | Centro 16 | Dx 4
-    // E-M: Sx 4 | Centro 18 (sporge di 2 a sx rispetto al centro A-D; E ha 2 vuoti tra disabili a dx) | Dx vuoto (4)
+    // A-D: Sx 4 | Centro 16 (allineato a destra col blocco E-M) | Dx 4
+    // E-M: Sx 4 | Centro 18 (sporge di 2 a sx rispetto al centro A-D; E: 13 posti + 2 vuoti + 3 posti) | Dx vuoto (4)
     "8": {
         name: "Sala 8",
         layout: [
@@ -228,7 +234,9 @@ const HALLS = {
         })
     },
 
-    // SALA 9: A-D = 16 posti (col 1-16) | E-L = rientrati di 2 a dx (col 1-14 = 14 posti), E ha 3 spazi vuoti a dx del disabile
+    // SALA 9:
+    // A-D: 16 posti (col 1-16)
+    // E-L: allineati a sx (col 1-14 = 14 posti), rientrati di 2 a dx. Fila E: 9 posti + 3 vuoti + 2 posti
     "9": {
         name: "Sala 9",
         layout: [
@@ -254,7 +262,9 @@ const HALLS = {
         })
     },
 
-    // SALA 10: A-B = 16 posti (col 1-16) | C-J = rientrati di 2 a sx (col 3-16 = 14 posti), C ha 3 spazi vuoti tra le 2 poltrone sx e il disabile
+    // SALA 10:
+    // A-B: 16 posti (col 1-16)
+    // C-J: rientrati di 2 a sx (col 3-16 = 14 posti), allineati a dx. Fila C: 2 posti + 3 vuoti + 9 posti
     "10": {
         name: "Sala 10",
         layout: [
@@ -278,7 +288,9 @@ const HALLS = {
         })
     },
 
-    // SALA 11: A-C = 16 posti (col 1-16) | D-K = rientrati di 2 a sx (col 3-16 = 14 posti), D ha 3 spazi vuoti tra le 2 poltrone sx e il disabile
+    // SALA 11:
+    // A-C: 16 posti (col 1-16)
+    // D-K: rientrati di 2 a sx (col 3-16 = 14 posti), allineati a dx. Fila D: 2 posti + 3 vuoti + 9 posti
     "11": {
         name: "Sala 11",
         layout: [
