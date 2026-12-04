@@ -1,6 +1,7 @@
 // =========================================================================
 // CONFIGURAZIONE DELLE 11 SALE DEL CINEMA
-// Attualmente tutte e 11 usano la piantina della Sala 1 a scopo di test.
+// Attualmente tutte e 11 usano la piantina della Sala 1 come base,
+// pronte per essere personalizzate sala per sala.
 // =========================================================================
 
 const BASE_HALL_TEMPLATE = {
@@ -30,12 +31,26 @@ const BASE_HALL_TEMPLATE = {
     }
 };
 
+const HALL_NAMES = {
+    "1": "Sala 1",
+    "2": "Sala 2",
+    "3": "Sala 3",
+    "4": "Sala 4",
+    "5": "Sala 5",
+    "6": "Sala 6 XL",
+    "7": "Sala 7",
+    "8": "Sala 8",
+    "9": "Sala 9",
+    "10": "Sala 10",
+    "11": "Sala 11"
+};
+
 const HALLS = {};
 
-for (let i = 1; i <= 11; i++) {
-    HALLS[String(i)] = {
-        name: `Sala ${i}`,
+Object.entries(HALL_NAMES).forEach(([id, label]) => {
+    HALLS[id] = {
+        name: label,
         layout: BASE_HALL_TEMPLATE.layout,
         zones: BASE_HALL_TEMPLATE.zones
     };
-}
+});
