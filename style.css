@@ -211,12 +211,21 @@ input:focus {
     font-size: 0.95rem;
     font-weight: 700;
     cursor: pointer;
-    transition: all 0.15s;
+    transition: transform 0.1s, background-color 0.1s;
+    -webkit-tap-highlight-color: transparent;
 }
 
-.option-btn:hover, .option-btn:active {
+@media (hover: hover) {
+    .option-btn:hover {
+        border-color: #38bdf8;
+        background: #1e293b;
+    }
+}
+
+.option-btn:active {
     border-color: #38bdf8;
     background: #1e293b;
+    transform: scale(0.98);
 }
 
 /* RISULTATO WRAPPED */
@@ -285,16 +294,16 @@ input:focus {
     margin-top: 2px;
 }
 
-/* MAPPA SALA */
+/* MAPPA SALA FEDELE ALLA PIANTINA */
 .cinema-map-wrapper {
     background: #0b0f19;
-    padding: 14px 10px;
+    padding: 14px 8px;
     border-radius: 14px;
     margin-bottom: 14px;
 }
 
 .screen-curve {
-    width: 70%;
+    width: 65%;
     margin: 0 auto 14px auto;
     text-align: center;
     font-size: 0.6rem;
@@ -319,6 +328,11 @@ input:focus {
     gap: 2px;
 }
 
+/* Corridoio orizzontale tra fila E e fila F */
+.map-row.cross-aisle-after {
+    margin-bottom: 9px;
+}
+
 .row-letter {
     width: 12px;
     font-size: 0.55rem;
@@ -328,15 +342,19 @@ input:focus {
 }
 
 .seat {
-    width: 9px;
-    height: 9px;
+    width: 8px;
+    height: 8px;
     border-radius: 2px;
-    background: #1e293b;
+    background: #232d42;
+}
+
+.seat.empty-slot {
+    background: transparent;
 }
 
 .seat.aisle {
     background: transparent;
-    width: 6px;
+    width: 7px;
 }
 
 .seat.highlighted {

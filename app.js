@@ -18,6 +18,7 @@ if (isFirebaseConfigured && typeof firebase !== "undefined") {
     firebase.initializeApp(firebaseConfig);
     db = firebase.database();
 }
+
 // =========================================================================
 // 2. GESTIONE SESSIONE DA URL (?sala=1&orario=2030&data=2026-12-04)
 // =========================================================================
@@ -36,58 +37,56 @@ const sessionDisplayLabel = salaParam === "DEMO"
 document.getElementById("session-label").innerText = sessionDisplayLabel;
 
 // =========================================================================
-// 3. DEFINIZIONE DELLE 6 CATEGORIE E ZONE DELLA SALA (Basata sulla piantina)
+// 3. DEFINIZIONE DELLE 6 CATEGORIE E ZONE DELLA SALA (Piantina Esatta)
 // =========================================================================
-// La sala ha 14 file: A(0) fino a N(13).
-// Posti: 1-4 (Blocco Sx), 5-20/22 (Blocco Centro), 21-23 (Blocco Dx)
 const CATEGORIES = {
     immersion: {
         id: "immersion",
         name: "I Registi da Prima Fila",
         color: "#E63946", // Rosso Scarlatto
         desc: "Vuoi che lo schermo riempia tutto il tuo campo visivo e che i bassi ti facciano vibrare la poltrona. Il cinema per te è immersione totale.",
-        zoneText: "FILE A – C • POSTI CENTRALI (5 – 20)",
-        matchSeat: (rowIdx, seatNum) => rowIdx >= 0 && rowIdx <= 2 && seatNum >= 5 && seatNum <= 20
+        zoneText: "FILE A – C • BLOCCO CENTRALE",
+        matchSeat: (rowIdx, block, seatInBlock) => rowIdx >= 0 && rowIdx <= 2 && block === "center"
     },
     aesthete: {
         id: "aesthete",
         name: "Gli Esteti del Cinema",
         color: "#F4A261", // Oro Senape
         desc: "Cerchi la simmetria perfetta, la fotografia impeccabile e la regia d'autore. Al cinema non si parla, si contempla.",
-        zoneText: "FILE D – G • POSTI CENTRALI (5 – 20)",
-        matchSeat: (rowIdx, seatNum) => rowIdx >= 3 && rowIdx <= 6 && seatNum >= 5 && seatNum <= 20
+        zoneText: "FILE D – G • BLOCCO CENTRALE",
+        matchSeat: (rowIdx, block, seatInBlock) => rowIdx >= 3 && rowIdx <= 6 && block === "center"
     },
     popcorn: {
         id: "popcorn",
         name: "I Divoratori di Popcorn",
         color: "#F77F00", // Arancione Vivo
         desc: "Blockbuster, commedie, azione pura e secchiello XXL sempre a portata di mano. Il cinema è la tua festa settimanale.",
-        zoneText: "FILE A – G • ALI LATERALI (1–4 e 21–23)",
-        matchSeat: (rowIdx, seatNum) => rowIdx >= 0 && rowIdx <= 6 && (seatNum <= 4 || seatNum >= 21)
+        zoneText: "FILE A – E • ALI LATERALI (SX E DX)",
+        matchSeat: (rowIdx, block, seatInBlock) => rowIdx >= 0 && rowIdx <= 4 && (block === "left" || block === "right")
     },
     detective: {
         id: "detective",
         name: "I Detective della Trama",
         color: "#00B4D8", // Blu Elettrico
         desc: "Ami i thriller, i viaggi nel tempo e i colpi di scena. Hai bisogno di una visuale panoramica per cogliere ogni singolo indizio nascosto.",
-        zoneText: "FILE H – K • POSTI CENTRALI (5 – 22)",
-        matchSeat: (rowIdx, seatNum) => rowIdx >= 7 && rowIdx <= 10 && seatNum >= 5 && seatNum <= 22
+        zoneText: "FILE H – K • BLOCCO CENTRALE",
+        matchSeat: (rowIdx, block, seatInBlock) => rowIdx >= 7 && rowIdx <= 10 && block === "center"
     },
     nostalgic: {
         id: "nostalgic",
         name: "I Nostalgici della Pellicola",
         color: "#9B5DE5", // Viola Magenta
         desc: "Ti emozioni con le grandi colonne sonore, i classici intramontabili e le storie che ti restano addosso anche il giorno dopo.",
-        zoneText: "FILE H – N • ALA SINISTRA (POSTI 1 – 4)",
-        matchSeat: (rowIdx, seatNum) => rowIdx >= 7 && rowIdx <= 13 && seatNum >= 1 && seatNum <= 4
+        zoneText: "FILE F – N • ALA SINISTRA",
+        matchSeat: (rowIdx, block, seatInBlock) => rowIdx >= 5 && rowIdx <= 13 && block === "left"
     },
     critic: {
         id: "critic",
         name: "I Critici dell'Ultima Fila",
         color: "#2EC4B6", // Verde Smeraldo
         desc: "Sguardo panoramico su tutta la sala, commento ironico pronto e resistenza eroica fino all'ultima scena dopo i titoli di coda.",
-        zoneText: "FILE L – N • POSTI CENTRALI (5 – 22)",
-        matchSeat: (rowIdx, seatNum) => rowIdx >= 11 && rowIdx <= 13 && seatNum >= 5 && seatNum <= 22
+        zoneText: "FILE L – N • BLOCCO CENTRALE",
+        matchSeat: (rowIdx, block, seatInBlock) => rowIdx >= 11 && rowIdx <= 13 && block === "center"
     }
 };
 
@@ -212,7 +211,7 @@ async function checkAndReserveUsername(normalizedKey, displayName) {
         });
         return false;
     } else {
-        // Fallback locale (localStorage) se Firebase non è ancora collegato
+        // Fallback locale (localStorage)
         const localKey = `cinema_users_${sessionId}`;
         const existing = JSON.parse(localStorage.getItem(localKey) || "[]");
         if (existing.includes(normalizedKey)) {
@@ -249,7 +248,10 @@ function renderQuestion() {
         const btn = document.createElement("button");
         btn.className = "option-btn";
         btn.innerText = opt.text;
-        btn.onclick = () => handleAnswer(opt.points);
+        btn.onclick = () => {
+            btn.blur();
+            handleAnswer(opt.points);
+        };
         container.appendChild(btn);
     });
 }
@@ -268,7 +270,6 @@ function handleAnswer(points) {
 }
 
 async function finishQuiz() {
-    // Trova la categoria con il punteggio più alto
     let winningKey = "aesthete";
     let maxScore = -1;
 
@@ -327,51 +328,88 @@ function drawCinemaMap(category) {
     rows.forEach((letter, rowIdx) => {
         const rowDiv = document.createElement("div");
         rowDiv.className = "map-row";
+        
+        // Corridoio orizzontale tra la fila E (indice 4) e la fila F (indice 5)
+        if (rowIdx === 4) {
+            rowDiv.classList.add("cross-aisle-after");
+        }
 
         const label = document.createElement("span");
         label.className = "row-letter";
         label.innerText = letter;
         rowDiv.appendChild(label);
 
-        // Disegna i 23 slot orizzontali fedeli alla piantina
-        for (let seatNum = 1; seatNum <= 23; seatNum++) {
-            // Corridoio sinistro dopo il posto 4
-            if (seatNum === 5) {
-                const aisle = document.createElement("div");
-                aisle.className = "seat aisle";
-                rowDiv.appendChild(aisle);
+        const isFrontSection = rowIdx <= 4; // File A-E
+
+        // --- BLOCCO SINISTRO ---
+        if (isFrontSection) {
+            // Nelle file A-E il blocco sinistro è rientrato di 2 poltrone rispetto a F-N
+            for (let p = 0; p < 2; p++) rowDiv.appendChild(createEmptySeat());
+            for (let s = 1; s <= 4; s++) {
+                rowDiv.appendChild(createSeat(rowIdx, "left", s, category));
             }
-
-            // Corridoio destro dopo il posto 20 (solo nelle file anteriori A-E)
-            if (rowIdx <= 4 && seatNum === 21) {
-                const aisle = document.createElement("div");
-                aisle.className = "seat aisle";
-                rowDiv.appendChild(aisle);
+        } else {
+            // File F-N: 4 posti a sinistra allineati al bordo
+            for (let s = 1; s <= 4; s++) {
+                rowDiv.appendChild(createSeat(rowIdx, "left", s, category));
             }
+            for (let p = 0; p < 2; p++) rowDiv.appendChild(createEmptySeat());
+        }
 
-            // Nelle file F-N non c'è il blocco destro oltre il 22
-            if (rowIdx >= 5 && seatNum > 22) continue;
+        // Corridoio sinistro
+        const aisleLeft = document.createElement("div");
+        aisleLeft.className = "seat aisle";
+        rowDiv.appendChild(aisleLeft);
 
-            // Spazio ingresso laterale file I-J (rowIdx 8 e 9) posti 5-10
-            if ((rowIdx === 8 || rowIdx === 9) && seatNum >= 5 && seatNum <= 10) {
-                const emptySlot = document.createElement("div");
-                emptySlot.className = "seat aisle";
-                rowDiv.appendChild(emptySlot);
-                continue;
+        // --- BLOCCO CENTRALE ---
+        if (isFrontSection) {
+            // File A-E: 15 posti centrali + 2 slot vuoti per allinearsi ai 17 del blocco dietro
+            for (let s = 1; s <= 15; s++) {
+                rowDiv.appendChild(createSeat(rowIdx, "center", s, category));
             }
-
-            const seatDiv = document.createElement("div");
-            seatDiv.className = "seat";
-
-            if (category.matchSeat(rowIdx, seatNum)) {
-                seatDiv.classList.add("highlighted");
+            for (let p = 0; p < 2; p++) rowDiv.appendChild(createEmptySeat());
+        } else {
+            // File F-N: 17 posti centrali con rientro ingresso nelle file I (8) e J (9)
+            for (let s = 1; s <= 17; s++) {
+                if ((rowIdx === 8 || rowIdx === 9) && s <= 6) {
+                    rowDiv.appendChild(createEmptySeat());
+                } else {
+                    rowDiv.appendChild(createSeat(rowIdx, "center", s, category));
+                }
             }
+        }
 
-            rowDiv.appendChild(seatDiv);
+        // Corridoio destro
+        const aisleRight = document.createElement("div");
+        aisleRight.className = "seat aisle";
+        rowDiv.appendChild(aisleRight);
+
+        // --- BLOCCO DESTRO (Presente solo nelle file A-E) ---
+        for (let s = 1; s <= 3; s++) {
+            if (isFrontSection) {
+                rowDiv.appendChild(createSeat(rowIdx, "right", s, category));
+            } else {
+                rowDiv.appendChild(createEmptySeat());
+            }
         }
 
         mapContainer.appendChild(rowDiv);
     });
+}
+
+function createSeat(rowIdx, block, seatInBlock, category) {
+    const seatDiv = document.createElement("div");
+    seatDiv.className = "seat";
+    if (category.matchSeat(rowIdx, block, seatInBlock)) {
+        seatDiv.classList.add("highlighted");
+    }
+    return seatDiv;
+}
+
+function createEmptySeat() {
+    const div = document.createElement("div");
+    div.className = "seat empty-slot";
+    return div;
 }
 
 // =========================================================================
@@ -413,7 +451,6 @@ function initAdminPanel() {
         alert("Sessione svuotata con successo!");
     });
 
-    // Mostra statistiche live se Firebase è attivo
     if (db) {
         db.ref(`sessions/${sessionId}/counts`).on("value", snap => {
             const data = snap.val() || {};
