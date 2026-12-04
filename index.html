@@ -6,7 +6,6 @@
     <title>Cinema Match — Scopri la tua tribù in sala</title>
     <link rel="stylesheet" href="style.css">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@500;700;900&display=swap" rel="stylesheet">
-    <!-- Libreria per generare QR Code nel pannello Admin -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
@@ -14,11 +13,25 @@
     <div class="app-container">
         <!-- Intestazione Sessione -->
         <header class="session-badge" id="session-badge">
-            <span class="dot"></span> <span id="session-label">SALA DEMO</span>
+            <span class="dot"></span> <span id="session-label">VERIFICA SALA...</span>
         </header>
 
+        <!-- SCHERMATA DI BLOCCO: ACCESSO SENZA QR VALIDO -->
+        <section id="screen-invalid" class="screen">
+            <div class="logo-area">
+                <div class="pill-tag">ACCESSO RISERVATO</div>
+                <h1>CINEMA<br><span>WRAPPED</span></h1>
+                <p>Questa sessione non è attiva o il link non è valido.</p>
+            </div>
+            <div class="input-card">
+                <p style="font-size:0.9rem; line-height:1.5; color:#e2e8f0;">
+                    Per partecipare al quiz pre-spettacolo, <strong>inquadra con la fotocamera il QR Code</strong> proiettato sullo schermo della tua sala.
+                </p>
+            </div>
+        </section>
+
         <!-- SCHERMATA 1: BENVENUTO & NICKNAME -->
-        <section id="screen-welcome" class="screen active">
+        <section id="screen-welcome" class="screen">
             <div class="logo-area">
                 <div class="pill-tag">PRE-SHOW EXPERIENCE</div>
                 <h1>CINEMA<br><span>WRAPPED</span></h1>
@@ -127,7 +140,7 @@
         </section>
     </div>
 
-    <!-- Firebase SDK (App, Database, Auth) -->
+    <!-- Firebase SDK -->
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>

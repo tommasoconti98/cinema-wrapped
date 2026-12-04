@@ -11,36 +11,44 @@ const firebaseConfig = {
     appId: "1:434382710805:web:e5a1566a13c0c76b77461c"
 };
 
-// Email tecnica associata alla password dell'admin su Firebase Authentication
 const ADMIN_EMAIL = "tommasoconti98@gmail.com";
 
 let db = null;
 let auth = null;
-const isFirebaseConfigured = firebaseConfig.apiKey !== "INSERISCI_LA_TUA_API_KEY";
 
-if (isFirebaseConfigured && typeof firebase !== "undefined") {
+if (typeof firebase !== "undefined") {
     firebase.initializeApp(firebaseConfig);
     db = firebase.database();
     auth = firebase.auth();
 }
 
 // =========================================================================
-// 2. GESTIONE SESSIONE DA URL (?sala=1&orario=2030&data=2026-12-04)
+// 2. GESTIONE E VALIDAZIONE SESSIONE DA URL
 // =========================================================================
 const urlParams = new URLSearchParams(window.location.search);
-const rawSalaParam = urlParams.get("sala");
-const salaParam = (rawSalaParam && HALLS[rawSalaParam]) ? rawSalaParam : (rawSalaParam || "DEMO");
-const currentHall = HALLS[salaParam] || HALLS["1"];
-
-const orarioParam = urlParams.get("orario") || "TEST";
-const dataParam = urlParams.get("data") || new Date().toISOString().split("T")[0];
+const salaParam = urlParams.get("sala");
+const orarioParam = urlParams.get("orario");
+const dataParam = urlParams.get("data");
 const isAdmin = urlParams.get("admin") === "true";
 
-// ID univoco della sessione sul database
-const sessionId = `${dataParam}_SALA_${salaParam}_${orarioParam}`.replace(/[^a-zA-Z0-9_-]/g, "_");
-const sessionDisplayLabel = salaParam === "DEMO" 
-    ? "MODALITÀ DEMO" 
-    : `SALA ${salaParam} • ORE ${orarioParam.replace(/(\d{2})(\d{2})/, "$1:$2")}`;
+const todayStr = new Date().toISOString().split("T")[0];
+const hasValidParams = Boolean(
+    salaParam &&
+    HALLS[salaParam] &&
+    orarioParam &&
+    /^\d{4}$/.test(orarioParam) &&
+    dataParam &&
+    /^\d{4}-\d{2}-\d{2}$/.test(dataParam)
+);
+
+const currentHall = HALLS[salaParam] || HALLS["1"];
+const sessionId = hasValidParams
+    ? `${dataParam}_SALA_${salaParam}_${orarioParam}`.replace(/[^a-zA-Z0-9_-]/g, "_")
+    : "INVALID";
+
+const sessionDisplayLabel = hasValidParams
+    ? `SALA ${salaParam} • ORE ${orarioParam.replace(/(\d{2})(\d{2})/, "$1:$2")}`
+    : "SESSIONE NON ATTIVA";
 
 document.getElementById("session-label").innerText = sessionDisplayLabel;
 
@@ -51,37 +59,37 @@ const CATEGORIES = {
     immersion: {
         id: "immersion",
         name: "I Registi da Prima Fila",
-        color: "#E63946", // Rosso Scarlatto
+        color: "#E63946",
         desc: "Vuoi che lo schermo riempia tutto il tuo campo visivo e che i bassi ti facciano vibrare la poltrona. Il cinema per te è immersione totale."
     },
     aesthete: {
         id: "aesthete",
         name: "Gli Esteti del Cinema",
-        color: "#F4A261", // Oro Senape
+        color: "#F4A261",
         desc: "Cerchi la simmetria perfetta, la fotografia impeccabile e la regia d'autore. Al cinema non si parla, si contempla."
     },
     popcorn: {
         id: "popcorn",
         name: "I Divoratori di Popcorn",
-        color: "#F77F00", // Arancione Vivo
+        color: "#F77F00",
         desc: "Blockbuster, commedie, azione pura e secchiello XXL sempre a portata di mano. Il cinema è la tua festa settimanale."
     },
     detective: {
         id: "detective",
         name: "I Detective della Trama",
-        color: "#00B4D8", // Blu Elettrico
+        color: "#00B4D8",
         desc: "Ami i thriller, i viaggi nel tempo e i colpi di scena. Hai bisogno di una visuale panoramica per cogliere ogni singolo indizio nascosto."
     },
     nostalgic: {
         id: "nostalgic",
         name: "I Nostalgici della Pellicola",
-        color: "#9B5DE5", // Viola Magenta
+        color: "#9B5DE5",
         desc: "Ti emozioni con le grandi colonne sonore, i classici intramontabili e le storie che ti restano addosso anche il giorno dopo."
     },
     critic: {
         id: "critic",
         name: "I Critici dell'Ultima Fila",
-        color: "#2EC4B6", // Verde Smeraldo
+        color: "#2EC4B6",
         desc: "Sguardo panoramico su tutta la sala, commento ironico pronto e resistenza eroica fino all'ultima scena dopo i titoli di coda."
     }
 };
@@ -147,7 +155,7 @@ const QUESTIONS = [
 ];
 
 // =========================================================================
-// 5. STATO DEL GIOCO E LOGICA DI CONTROLLO NICKNAME
+// 5. STATO DEL GIOCO E CONTROLLO ACCESSO SESSIONE
 // =========================================================================
 let currentUsername = "";
 let currentQuestionIdx = 0;
@@ -158,44 +166,66 @@ function switchScreen(screenId) {
     document.getElementById(screenId).classList.add("active");
 }
 
-// Gestione Admin protetto da sola password (Firebase Auth)
-if (isAdmin) {
-    auth.onAuthStateChanged(user => {
-        if (user) {
-            switchScreen("screen-admin");
-            initAdminPanel();
-        } else {
-            switchScreen("screen-admin-login");
-        }
-    });
+async function initApp() {
+    if (isAdmin) {
+        auth.onAuthStateChanged(user => {
+            if (user) {
+                switchScreen("screen-admin");
+                initAdminPanel();
+            } else {
+                switchScreen("screen-admin-login");
+            }
+        });
 
-    const handleAdminLogin = async () => {
-        const pass = document.getElementById("admin-password").value;
-        const errEl = document.getElementById("admin-login-error");
+        const handleAdminLogin = async () => {
+            const pass = document.getElementById("admin-password").value;
+            const errEl = document.getElementById("admin-login-error");
 
-        if (!pass) {
-            errEl.innerText = "Inserisci la password.";
+            if (!pass) {
+                errEl.innerText = "Inserisci la password.";
+                return;
+            }
+
+            try {
+                errEl.innerText = "Verifica password...";
+                await auth.signInWithEmailAndPassword(ADMIN_EMAIL, pass);
+                errEl.innerText = "";
+            } catch (e) {
+                errEl.innerText = "Errore: " + e.message;
+            }
+        };
+
+        document.getElementById("admin-login-btn").addEventListener("click", handleAdminLogin);
+        document.getElementById("admin-password").addEventListener("keypress", (e) => {
+            if (e.key === "Enter") handleAdminLogin();
+        });
+
+        document.getElementById("admin-logout-btn").addEventListener("click", () => {
+            auth.signOut();
+        });
+        return;
+    }
+
+    // Controllo anti-sale fantasma per gli spettatori
+    if (!hasValidParams) {
+        switchScreen("screen-invalid");
+        return;
+    }
+
+    try {
+        const activeSnap = await db.ref(`active_sessions/${sessionId}`).once("value");
+        if (!activeSnap.exists()) {
+            document.getElementById("session-label").innerText = "SESSIONE NON ATTIVA";
+            switchScreen("screen-invalid");
             return;
         }
-
-        try {
-            errEl.innerText = "Verifica password...";
-            await auth.signInWithEmailAndPassword(ADMIN_EMAIL, pass);
-            errEl.innerText = "";
-        } catch (e) {
-            errEl.innerText = "Errore: " + e.message;
-        }
-    };
-
-    document.getElementById("admin-login-btn").addEventListener("click", handleAdminLogin);
-    document.getElementById("admin-password").addEventListener("keypress", (e) => {
-        if (e.key === "Enter") handleAdminLogin();
-    });
-
-    document.getElementById("admin-logout-btn").addEventListener("click", () => {
-        auth.signOut();
-    });
+        switchScreen("screen-welcome");
+    } catch (e) {
+        switchScreen("screen-invalid");
+    }
 }
+
+initApp();
 
 document.getElementById("start-btn").addEventListener("click", async () => {
     const input = document.getElementById("username-input");
@@ -227,27 +257,16 @@ document.getElementById("start-btn").addEventListener("click", async () => {
 });
 
 async function checkAndReserveUsername(normalizedKey, displayName) {
-    if (db) {
-        const userRef = db.ref(`sessions/${sessionId}/users/${normalizedKey}`);
-        const snapshot = await userRef.once("value");
-        if (snapshot.exists()) {
-            return true;
-        }
-        await userRef.set({
-            name: displayName,
-            joinedAt: Date.now()
-        });
-        return false;
-    } else {
-        const localKey = `cinema_users_${sessionId}`;
-        const existing = JSON.parse(localStorage.getItem(localKey) || "[]");
-        if (existing.includes(normalizedKey)) {
-            return true;
-        }
-        existing.push(normalizedKey);
-        localStorage.setItem(localKey, JSON.stringify(existing));
-        return false;
+    const userRef = db.ref(`sessions/${sessionId}/users/${normalizedKey}`);
+    const snapshot = await userRef.once("value");
+    if (snapshot.exists()) {
+        return true;
     }
+    await userRef.set({
+        name: displayName,
+        joinedAt: Date.now()
+    });
+    return false;
 }
 
 // =========================================================================
@@ -315,17 +334,10 @@ async function finishQuiz() {
 }
 
 async function registerCategoryResult(catKey) {
-    if (db) {
-        const countRef = db.ref(`sessions/${sessionId}/counts/${catKey}`);
-        await countRef.transaction(current => (current || 0) + 1);
-        const snap = await countRef.once("value");
-        return snap.val() || 1;
-    } else {
-        const localCountKey = `cinema_counts_${sessionId}_${catKey}`;
-        const nextVal = parseInt(localStorage.getItem(localCountKey) || "0") + 1;
-        localStorage.setItem(localCountKey, nextVal);
-        return nextVal;
-    }
+    const countRef = db.ref(`sessions/${sessionId}/counts/${catKey}`);
+    await countRef.transaction(current => (current || 0) + 1);
+    const snap = await countRef.once("value");
+    return snap.val() || 1;
 }
 
 // =========================================================================
@@ -390,7 +402,7 @@ function drawDynamicHallMap(layout, matchFn) {
 }
 
 // =========================================================================
-// 8. PANNELLO ADMIN (SELEZIONE 11 SALE, GENERAZIONE QR E RESET SESSIONE)
+// 8. PANNELLO ADMIN (ATTIVAZIONE SESSIONE, QR E RESET)
 // =========================================================================
 function initAdminPanel() {
     const salaSelect = document.getElementById("admin-sala");
@@ -402,16 +414,24 @@ function initAdminPanel() {
         salaSelect.appendChild(opt);
     });
 
-    document.getElementById("admin-data").value = dataParam;
+    document.getElementById("admin-data").value = dataParam || todayStr;
 
-    let activeAdminSessionId = sessionId;
+    let activeAdminSessionId = "";
 
-    document.getElementById("generate-qr-btn").addEventListener("click", () => {
+    document.getElementById("generate-qr-btn").addEventListener("click", async () => {
         const sala = salaSelect.value || "1";
         const orario = document.getElementById("admin-orario").value.replace(":", "") || "2030";
-        const data = document.getElementById("admin-data").value || dataParam;
+        const data = document.getElementById("admin-data").value || todayStr;
 
         activeAdminSessionId = `${data}_SALA_${sala}_${orario}`.replace(/[^a-zA-Z0-9_-]/g, "_");
+
+        // Registra la sessione tra quelle autorizzate su Firebase
+        await db.ref(`active_sessions/${activeAdminSessionId}`).set({
+            sala: sala,
+            orario: orario,
+            data: data,
+            createdAt: Date.now()
+        });
 
         const baseUrl = window.location.origin + window.location.pathname;
         const targetUrl = `${baseUrl}?sala=${encodeURIComponent(sala)}&orario=${orario}&data=${data}`;
@@ -428,29 +448,32 @@ function initAdminPanel() {
         });
 
         document.getElementById("generated-url").innerText = targetUrl;
+        listenToAdminStats(activeAdminSessionId);
     });
 
     document.getElementById("reset-session-btn").addEventListener("click", async () => {
-        if (!confirm(`Vuoi davvero cancellare tutti i nickname e i punteggi della sessione ${activeAdminSessionId}?`)) return;
+        if (!activeAdminSessionId) return;
+        if (!confirm(`Vuoi davvero cancellare tutti i nickname e disattivare la sessione ${activeAdminSessionId}?`)) return;
         
-        if (db) {
-            await db.ref(`sessions/${activeAdminSessionId}`).remove();
-        } else {
-            localStorage.clear();
-        }
-        alert("Sessione svuotata con successo!");
+        await db.ref(`sessions/${activeAdminSessionId}`).remove();
+        await db.ref(`active_sessions/${activeAdminSessionId}`).remove();
+        document.getElementById("qr-output-box").classList.add("hidden");
+        alert("Sessione svuotata e disattivata!");
     });
+}
 
-    if (db) {
-        db.ref(`sessions/${sessionId}/counts`).on("value", snap => {
-            const data = snap.val() || {};
-            const listDiv = document.getElementById("admin-stats-list");
-            listDiv.innerHTML = Object.values(CATEGORIES).map(cat => {
-                const count = data[cat.id] || 0;
-                return `<div style="margin:6px 0; font-size:0.85rem;">
-                    <span style="color:${cat.color}; font-weight:900;">●</span> ${cat.name}: <strong>${count}</strong>
-                </div>`;
-            }).join("");
-        });
-    }
+let currentStatsRef = null;
+function listenToAdminStats(targetSessionId) {
+    if (currentStatsRef) currentStatsRef.off();
+    currentStatsRef = db.ref(`sessions/${targetSessionId}/counts`);
+    currentStatsRef.on("value", snap => {
+        const data = snap.val() || {};
+        const listDiv = document.getElementById("admin-stats-list");
+        listDiv.innerHTML = Object.values(CATEGORIES).map(cat => {
+            const count = data[cat.id] || 0;
+            return `<div style="margin:6px 0; font-size:0.85rem;">
+                <span style="color:${cat.color}; font-weight:900;">●</span> ${cat.name}: <strong>${count}</strong>
+            </div>`;
+        }).join("");
+    });
 }
