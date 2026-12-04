@@ -375,6 +375,7 @@ function drawDynamicHallMap(layout, matchFn) {
 
         let blockIdx = 0;
         let seatInRowIdx = 0;
+        const totalSeatsInRow = (rowObj.map.match(/S/g) || []).length;
 
         for (const char of rowObj.map) {
             if (char === "_") {
@@ -389,7 +390,7 @@ function drawDynamicHallMap(layout, matchFn) {
             } else if (char === "S") {
                 const seatDiv = document.createElement("div");
                 seatDiv.className = "seat";
-                if (matchFn(rowIdx, blockIdx, seatInRowIdx)) {
+                if (matchFn(rowIdx, blockIdx, seatInRowIdx, totalSeatsInRow)) {
                     seatDiv.classList.add("highlighted");
                 }
                 rowDiv.appendChild(seatDiv);
