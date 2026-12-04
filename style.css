@@ -374,13 +374,10 @@ input:focus, select:focus {
     background: #232d42;
 }
 
-.seat.empty-slot {
-    background: transparent;
-}
-
+.seat.empty-slot,
 .seat.aisle {
     background: transparent;
-    width: 7px;
+    width: 8px;
 }
 
 .seat.highlighted {

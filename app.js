@@ -27,6 +27,7 @@ if (typeof firebase !== "undefined") {
 // =========================================================================
 const urlParams = new URLSearchParams(window.location.search);
 const salaParam = urlParams.get("sala");
+const previewParam = urlParams.get("preview");
 const orarioParam = urlParams.get("orario");
 const dataParam = urlParams.get("data");
 const isAdmin = urlParams.get("admin") === "true";
@@ -41,14 +42,16 @@ const hasValidParams = Boolean(
     /^\d{4}-\d{2}-\d{2}$/.test(dataParam)
 );
 
-const currentHall = HALLS[salaParam] || HALLS["1"];
+const activeHallKey = (previewParam && HALLS[previewParam]) ? previewParam : salaParam;
+const currentHall = HALLS[activeHallKey] || HALLS["1"];
+
 const sessionId = hasValidParams
     ? `${dataParam}_SALA_${salaParam}_${orarioParam}`.replace(/[^a-zA-Z0-9_-]/g, "_")
     : "INVALID";
 
 const sessionDisplayLabel = hasValidParams
     ? `SALA ${salaParam} • ORE ${orarioParam.replace(/(\d{2})(\d{2})/, "$1:$2")}`
-    : "SESSIONE NON ATTIVA";
+    : (previewParam && HALLS[previewParam] ? `ANTEPRIMA ${currentHall.name.toUpperCase()}` : "SESSIONE NON ATTIVA");
 
 document.getElementById("session-label").innerText = sessionDisplayLabel;
 
@@ -206,6 +209,21 @@ async function initApp() {
         return;
     }
 
+    // MODALITÀ ANTEPRIMA MAPPA IN LOCALE (?preview=5 o ?preview=5&cat=all o ?preview=5&cat=critic)
+    if (previewParam && HALLS[previewParam]) {
+        const catParam = urlParams.get("cat");
+        currentUsername = "Anteprima";
+
+        if (catParam === "all") {
+            renderAllCategoriesPreview();
+            return;
+        }
+
+        const catKey = (catParam && CATEGORIES[catParam]) ? catParam : "aesthete";
+        renderResultScreen(CATEGORIES[catKey], currentHall.zones[catKey], 1);
+        return;
+    }
+
     // Controllo anti-sale fantasma per gli spettatori
     if (!hasValidParams) {
         switchScreen("screen-invalid");
@@ -359,11 +377,39 @@ function renderResultScreen(category, zoneConfig, tribeCount) {
     drawDynamicHallMap(currentHall.layout, zoneConfig.match);
 }
 
-function drawDynamicHallMap(layout, matchFn) {
+// Anteprima completa con tutte e 6 le categorie colorate insieme (?preview=5&cat=all)
+function renderAllCategoriesPreview() {
+    switchScreen("screen-result");
+
+    const card = document.getElementById("wrapped-card");
+    card.style.setProperty("--cat-color", "#38bdf8");
+
+    document.getElementById("res-username").innerText = `@AnteprimaCompleta`;
+    document.getElementById("res-session").innerText = sessionDisplayLabel;
+    document.getElementById("res-category-name").innerText = `${currentHall.name} • Tutte le Zone`;
+    document.getElementById("res-category-desc").innerText = "Mappa completa delle 6 tribù cinematografiche sovrapposte.";
+    document.getElementById("res-zone-text").innerText = "TUTTI I SETTORI ATTIVI";
+
+    // Disegna la mappa colorando ogni posto in base alla categoria a cui appartiene
+    drawDynamicHallMap(currentHall.layout, null, true);
+
+    // Mostra la legenda delle 6 categorie nel box in basso
+    const statsBox = document.getElementById("live-stats");
+    statsBox.style.textAlign = "left";
+    statsBox.innerHTML = Object.values(CATEGORIES).map(cat => {
+        const zoneTxt = currentHall.zones[cat.id]?.text || "";
+        return `<div style="margin:4px 0; font-size:0.75rem; display:flex; align-items:center; gap:6px;">
+            <span style="display:inline-block; width:10px; height:10px; border-radius:2px; background:${cat.color}; flex-shrink:0;"></span>
+            <span><strong style="color:${cat.color};">${cat.name}:</strong> ${zoneTxt}</span>
+        </div>`;
+    }).join("");
+}
+
+function drawDynamicHallMap(layout, matchFn, showAllColors = false) {
     const mapContainer = document.getElementById("cinema-map");
     mapContainer.innerHTML = "";
 
-    layout.forEach((rowObj, rowIdx) => {
+    layout.forEach((rowObj) => {
         const rowDiv = document.createElement("div");
         rowDiv.className = "map-row";
         if (rowObj.gapAfter) rowDiv.classList.add("cross-aisle-after");
@@ -373,13 +419,22 @@ function drawDynamicHallMap(layout, matchFn) {
         label.innerText = rowObj.row;
         rowDiv.appendChild(label);
 
-        let blockIdx = 0;
-        let seatInRowIdx = 0;
-        const totalSeatsInRow = (rowObj.map.match(/S/g) || []).length;
+        // Regola semplice:
+        // '_' = corridoio (NON viene contato)
+        // '.' = posto non disponibile/disabili (VIENE contato nel conteggio da destra a sinistra partendo da 1)
+        const seatNumbers = new Array(rowObj.map.length).fill(0);
+        let currentSeatNum = 1;
+        for (let i = rowObj.map.length - 1; i >= 0; i--) {
+            if (rowObj.map[i] !== "_") {
+                seatNumbers[i] = currentSeatNum;
+                currentSeatNum++;
+            }
+        }
+        const totalSeats = currentSeatNum - 1;
 
-        for (const char of rowObj.map) {
+        for (let colIdx = 0; colIdx < rowObj.map.length; colIdx++) {
+            const char = rowObj.map[colIdx];
             if (char === "_") {
-                blockIdx++;
                 const aisle = document.createElement("div");
                 aisle.className = "seat aisle";
                 rowDiv.appendChild(aisle);
@@ -390,11 +445,26 @@ function drawDynamicHallMap(layout, matchFn) {
             } else if (char === "S") {
                 const seatDiv = document.createElement("div");
                 seatDiv.className = "seat";
-                if (matchFn(rowIdx, blockIdx, seatInRowIdx, totalSeatsInRow)) {
+                const seatNum = seatNumbers[colIdx];
+
+                if (showAllColors) {
+                    const matchedCats = Object.values(CATEGORIES).filter(cat =>
+                        currentHall.zones[cat.id]?.match(rowObj.row, seatNum, totalSeats)
+                    );
+                    if (matchedCats.length > 0) {
+                        const mainCat = matchedCats[0];
+                        seatDiv.style.background = mainCat.color;
+                        seatDiv.style.boxShadow = `0 0 5px ${mainCat.color}`;
+                        // Se un posto ricade in 2 categorie diverse, aggiunge un bordo bianco per evidenziare la sovrapposizione
+                        if (matchedCats.length > 1) {
+                            seatDiv.style.outline = "1.5px solid #ffffff";
+                        }
+                    }
+                } else if (matchFn && matchFn(rowObj.row, seatNum, totalSeats)) {
                     seatDiv.classList.add("highlighted");
                 }
+
                 rowDiv.appendChild(seatDiv);
-                seatInRowIdx++;
             }
         }
 
