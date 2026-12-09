@@ -90,6 +90,8 @@
             </div>
 
             <p class="share-hint">📸 Fai uno screenshot e condividilo nelle storie prima che inizino i trailer!</p>
+
+            <button id="retry-quiz-btn" class="btn-secondary">↺ Riprova il quiz</button>
         </section>
 
         <!-- SCHERMATA LOGIN ADMIN (SOLO PASSWORD) -->
@@ -112,7 +114,7 @@
                 <h2>Pannello Regia Cinema</h2>
                 <button id="admin-logout-btn" class="btn-small">Esci</button>
             </div>
-            <p class="admin-sub">Genera il QR Code per una sala/orario o azzera una sessione.</p>
+            <p class="admin-sub">Genera il QR Code per una sala/orario o gestisci le sessioni attive.</p>
 
             <div class="admin-card">
                 <label>Seleziona Sala</label>
@@ -134,8 +136,16 @@
             </div>
 
             <div class="admin-card">
-                <h3>Distribuzione Live Sessione Attuale</h3>
-                <div id="admin-stats-list">Nessun dato attivo.</div>
+                <h3 id="admin-stats-title">Distribuzione Live Sessione Attuale</h3>
+                <div id="admin-stats-list">Seleziona o genera una sessione.</div>
+            </div>
+
+            <div class="admin-card">
+                <div class="admin-card-title-row">
+                    <h3>Sessioni Attive</h3>
+                    <span id="active-sessions-count" class="count-pill">0</span>
+                </div>
+                <div id="active-sessions-list" class="active-sessions-list">Caricamento sessioni...</div>
             </div>
         </section>
     </div>

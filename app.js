@@ -49,6 +49,8 @@ const sessionId = hasValidParams
     ? `${dataParam}_SALA_${salaParam}_${orarioParam}`.replace(/[^a-zA-Z0-9_-]/g, "_")
     : "INVALID";
 
+const STORAGE_KEY = `cw_saved_${sessionId}`;
+
 const sessionDisplayLabel = isAdmin
     ? "REGISTA"
     : (hasValidParams
@@ -160,15 +162,38 @@ const QUESTIONS = [
 ];
 
 // =========================================================================
-// 5. STATO DEL GIOCO E CONTROLLO ACCESSO SESSIONE
+// 5. STATO DEL GIOCO, MEMORIA SESSIONE E CONTROLLO ACCESSO
 // =========================================================================
 let currentUsername = "";
+let currentNormalizedKey = "";
+let currentWinningKey = "";
 let currentQuestionIdx = 0;
 let scores = { immersion: 0, aesthete: 0, popcorn: 0, detective: 0, nostalgic: 0, critic: 0 };
 
 function switchScreen(screenId) {
     document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
     document.getElementById(screenId).classList.add("active");
+}
+
+function getSavedSessionState() {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function saveSessionState(state) {
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {}
+}
+
+function clearSavedSessionState() {
+    try {
+        localStorage.removeItem(STORAGE_KEY);
+    } catch (e) {}
 }
 
 async function initApp() {
@@ -211,10 +236,11 @@ async function initApp() {
         return;
     }
 
-    // MODALITÀ ANTEPRIMA MAPPA IN LOCALE (?preview=5 o ?preview=5&cat=all o ?preview=5&cat=critic)
+    // MODALITÀ ANTEPRIMA MAPPA IN LOCALE (?preview=5 o ?preview=5&cat=all)
     if (previewParam && HALLS[previewParam]) {
         const catParam = urlParams.get("cat");
         currentUsername = "Anteprima";
+        document.getElementById("retry-quiz-btn").classList.add("hidden");
 
         if (catParam === "all") {
             renderAllCategoriesPreview();
@@ -235,10 +261,35 @@ async function initApp() {
     try {
         const activeSnap = await db.ref(`active_sessions/${sessionId}`).once("value");
         if (!activeSnap.exists()) {
+            clearSavedSessionState();
             document.getElementById("session-label").innerText = "SESSIONE NON ATTIVA";
             switchScreen("screen-invalid");
             return;
         }
+
+        // Controlla se questo dispositivo ha già completato il quiz per questa proiezione
+        const saved = getSavedSessionState();
+        if (saved && saved.username && saved.normalizedKey && saved.winningKey && CATEGORIES[saved.winningKey]) {
+            const userSnap = await db.ref(`sessions/${sessionId}/users/${saved.normalizedKey}`).once("value");
+            if (userSnap.exists()) {
+                currentUsername = saved.username;
+                currentNormalizedKey = saved.normalizedKey;
+                currentWinningKey = saved.winningKey;
+
+                const countSnap = await db.ref(`sessions/${sessionId}/counts/${saved.winningKey}`).once("value");
+                const tribeCount = countSnap.val() || 1;
+
+                renderResultScreen(
+                    CATEGORIES[saved.winningKey],
+                    currentHall.zones[saved.winningKey],
+                    tribeCount
+                );
+                return;
+            } else {
+                clearSavedSessionState();
+            }
+        }
+
         switchScreen("screen-welcome");
     } catch (e) {
         switchScreen("screen-invalid");
@@ -272,7 +323,19 @@ document.getElementById("start-btn").addEventListener("click", async () => {
     }
 
     currentUsername = rawName;
+    currentNormalizedKey = normalizedKey;
     errorMsg.innerText = "";
+    startQuiz();
+});
+
+// Pulsante "Riprova il quiz" nella schermata finale
+document.getElementById("retry-quiz-btn").addEventListener("click", async () => {
+    if (currentWinningKey && db && hasValidParams) {
+        const oldCountRef = db.ref(`sessions/${sessionId}/counts/${currentWinningKey}`);
+        await oldCountRef.transaction(current => Math.max(0, (current || 1) - 1));
+    }
+    currentWinningKey = "";
+    clearSavedSessionState();
     startQuiz();
 });
 
@@ -346,9 +409,16 @@ async function finishQuiz() {
         }
     }
 
+    currentWinningKey = winningKey;
     const category = CATEGORIES[winningKey];
     const zoneConfig = currentHall.zones[winningKey];
     const tribeCount = await registerCategoryResult(winningKey);
+
+    saveSessionState({
+        username: currentUsername,
+        normalizedKey: currentNormalizedKey,
+        winningKey: winningKey
+    });
 
     renderResultScreen(category, zoneConfig, tribeCount);
 }
@@ -387,7 +457,6 @@ function renderResultScreen(category, zoneConfig, tribeCount) {
     drawDynamicHallMap(currentHall.layout, zoneConfig.match);
 }
 
-// Anteprima completa con tutte e 6 le categorie colorate insieme (?preview=5&cat=all)
 function renderAllCategoriesPreview() {
     switchScreen("screen-result");
 
@@ -477,8 +546,55 @@ function drawDynamicHallMap(layout, matchFn, showAllColors = false) {
 }
 
 // =========================================================================
-// 8. PANNELLO ADMIN (ATTIVAZIONE SESSIONE, QR E RESET)
+// 8. PANNELLO ADMIN (ATTIVAZIONE SESSIONE, QR, SESSIONI ATTIVE E RESET)
 // =========================================================================
+let activeAdminSessionId = "";
+
+function selectAdminSession(sessionKey, sala, orario, data) {
+    activeAdminSessionId = sessionKey;
+
+    const hallName = HALLS[sala]?.name || `Sala ${sala}`;
+    const formattedTime = orario ? orario.replace(/(\d{2})(\d{2})/, "$1:$2") : "";
+    const baseUrl = window.location.origin + window.location.pathname;
+    const targetUrl = `${baseUrl}?sala=${encodeURIComponent(sala)}&orario=${orario}&data=${data}`;
+
+    const qrBox = document.getElementById("qr-output-box");
+    const qrContainer = document.getElementById("qrcode");
+    qrContainer.innerHTML = "";
+    qrBox.classList.remove("hidden");
+
+    new QRCode(qrContainer, {
+        text: targetUrl,
+        width: 220,
+        height: 220
+    });
+
+    document.getElementById("generated-url").innerText = targetUrl;
+    document.getElementById("admin-stats-title").innerText = `Live • ${hallName} (${formattedTime})`;
+    listenToAdminStats(sessionKey);
+
+    // Evidenzia la sessione selezionata nell'elenco
+    document.querySelectorAll(".active-session-item").forEach(el => {
+        el.classList.toggle("selected", el.dataset.sessionId === sessionKey);
+    });
+}
+
+async function deleteAdminSession(targetSessionId) {
+    if (!targetSessionId) return;
+    if (!confirm(`Vuoi davvero cancellare tutti i nickname e disattivare la sessione ${targetSessionId}?`)) return;
+
+    await db.ref(`sessions/${targetSessionId}`).remove();
+    await db.ref(`active_sessions/${targetSessionId}`).remove();
+
+    if (activeAdminSessionId === targetSessionId) {
+        activeAdminSessionId = "";
+        if (currentStatsRef) currentStatsRef.off();
+        document.getElementById("qr-output-box").classList.add("hidden");
+        document.getElementById("admin-stats-title").innerText = "Distribuzione Live Sessione Attuale";
+        document.getElementById("admin-stats-list").innerText = "Seleziona o genera una sessione.";
+    }
+}
+
 function initAdminPanel() {
     const salaSelect = document.getElementById("admin-sala");
     salaSelect.innerHTML = "";
@@ -491,48 +607,91 @@ function initAdminPanel() {
 
     document.getElementById("admin-data").value = dataParam || todayStr;
 
-    let activeAdminSessionId = "";
-
     document.getElementById("generate-qr-btn").addEventListener("click", async () => {
         const sala = salaSelect.value || "1";
         const orario = document.getElementById("admin-orario").value.replace(":", "") || "2030";
         const data = document.getElementById("admin-data").value || todayStr;
 
-        activeAdminSessionId = `${data}_SALA_${sala}_${orario}`.replace(/[^a-zA-Z0-9_-]/g, "_");
+        const newSessionId = `${data}_SALA_${sala}_${orario}`.replace(/[^a-zA-Z0-9_-]/g, "_");
 
-        await db.ref(`active_sessions/${activeAdminSessionId}`).set({
+        await db.ref(`active_sessions/${newSessionId}`).set({
             sala: sala,
             orario: orario,
             data: data,
             createdAt: Date.now()
         });
 
-        const baseUrl = window.location.origin + window.location.pathname;
-        const targetUrl = `${baseUrl}?sala=${encodeURIComponent(sala)}&orario=${orario}&data=${data}`;
-
-        const qrBox = document.getElementById("qr-output-box");
-        const qrContainer = document.getElementById("qrcode");
-        qrContainer.innerHTML = "";
-        qrBox.classList.remove("hidden");
-
-        new QRCode(qrContainer, {
-            text: targetUrl,
-            width: 220,
-            height: 220
-        });
-
-        document.getElementById("generated-url").innerText = targetUrl;
-        listenToAdminStats(activeAdminSessionId);
+        selectAdminSession(newSessionId, sala, orario, data);
     });
 
     document.getElementById("reset-session-btn").addEventListener("click", async () => {
-        if (!activeAdminSessionId) return;
-        if (!confirm(`Vuoi davvero cancellare tutti i nickname e disattivare la sessione ${activeAdminSessionId}?`)) return;
-        
-        await db.ref(`sessions/${activeAdminSessionId}`).remove();
-        await db.ref(`active_sessions/${activeAdminSessionId}`).remove();
-        document.getElementById("qr-output-box").classList.add("hidden");
-        alert("Sessione svuotata e disattivata!");
+        await deleteAdminSession(activeAdminSessionId);
+    });
+
+    listenToActiveSessionsList();
+}
+
+let activeSessionsRef = null;
+function listenToActiveSessionsList() {
+    if (activeSessionsRef) activeSessionsRef.off();
+    activeSessionsRef = db.ref("active_sessions");
+
+    activeSessionsRef.on("value", async (snap) => {
+        const sessionsObj = snap.val() || {};
+        const entries = Object.entries(sessionsObj).sort((a, b) => {
+            const keyA = `${a[1].data || ""}_${a[1].orario || ""}_${a[1].sala || ""}`;
+            const keyB = `${b[1].data || ""}_${b[1].orario || ""}_${b[1].sala || ""}`;
+            return keyB.localeCompare(keyA);
+        });
+
+        document.getElementById("active-sessions-count").innerText = entries.length;
+        const listContainer = document.getElementById("active-sessions-list");
+
+        if (entries.length === 0) {
+            listContainer.innerHTML = `<p style="font-size:0.8rem; color:var(--text-muted);">Nessuna sessione attiva al momento.</p>`;
+            return;
+        }
+
+        // Recupera il numero di spettatori registrati per ogni sessione attiva
+        const countsSnaps = await Promise.all(
+            entries.map(([key]) => db.ref(`sessions/${key}/users`).once("value"))
+        );
+
+        listContainer.innerHTML = "";
+        entries.forEach(([key, info], idx) => {
+            const hallName = HALLS[info.sala]?.name || `Sala ${info.sala}`;
+            const formattedTime = (info.orario || "").replace(/(\d{2})(\d{2})/, "$1:$2");
+            const usersCount = countsSnaps[idx].numChildren();
+
+            const item = document.createElement("div");
+            item.className = "active-session-item";
+            item.dataset.sessionId = key;
+            if (key === activeAdminSessionId) item.classList.add("selected");
+
+            item.innerHTML = `
+                <div class="active-session-info">
+                    <div>
+                        <div class="active-session-title">${hallName} • Ore ${formattedTime}</div>
+                        <div class="active-session-meta">Data: ${info.data} • Spettatori: <strong>${usersCount}</strong></div>
+                    </div>
+                </div>
+                <div class="active-session-actions">
+                    <button type="button" class="btn-session-select">Apri / QR</button>
+                    <button type="button" class="btn-session-delete">Svuota</button>
+                </div>
+            `;
+
+            item.querySelector(".btn-session-select").addEventListener("click", () => {
+                selectAdminSession(key, info.sala, info.orario, info.data);
+                document.getElementById("qr-output-box").scrollIntoView({ behavior: "smooth", block: "nearest" });
+            });
+
+            item.querySelector(".btn-session-delete").addEventListener("click", () => {
+                deleteAdminSession(key);
+            });
+
+            listContainer.appendChild(item);
+        });
     });
 }
 
